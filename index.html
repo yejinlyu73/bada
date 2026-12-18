@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>작업 현황판</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#2f5bea">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="작업 현황판">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232f5bea'/%3E%3Cpath d='M18 33l10 10 18-22' fill='none' stroke='%23fff' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+/* 배치: 작업 한 건이 전표 한 장. 왼쪽 절취 부분에 날짜·시간, 오른쪽에 인쇄→톰슨→접착 세 칸. 색은 공정이 아니라 상태(대기·작업 중·완료)를 뜻함. 세 칸이 끝나면 완료 도장 */
+:root{--bg:#f1f3f6;--card:#fff;--ink:#191f28;--mute:#6b7684;--line:#e3e7ec;--accent:#2f5bea;--work:#e8780a;--done:#0a9d6e;--stamp:#d92b2b;
+--num:"Barlow Semi Condensed","Pretendard Variable",sans-serif;--body:"Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#101317;--card:#1a1f26;--ink:#f2f4f6;--mute:#98a2ae;--line:#2c333c;--accent:#7b98ff;--work:#ffa94d;--done:#38d9a9;--stamp:#ff6b6b}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#101317;--card:#1a1f26;--ink:#f2f4f6;--mute:#98a2ae;--line:#2c333c;--accent:#7b98ff;--work:#ffa94d;--done:#38d9a9;--stamp:#ff6b6b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 var(--body);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1200px;margin:0 auto;padding:20px 16px 48px}
+.num{font-family:var(--num);font-weight:700;letter-spacing:.01em}
+.btn{min-height:52px;padding:0 20px;border-radius:14px;border:0;background:var(--bg);font-weight:700;font-size:17px}
+.btn.main{background:var(--accent);color:#fff}
+.btn.danger{color:var(--stamp)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px}
+.top h1{font-size:28px;font-weight:800;margin:0;letter-spacing:-.02em}
+.top .day{color:var(--mute);font-weight:600;font-size:16px}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--mute);background:var(--card);padding:6px 12px;border-radius:99px}
+.live b{width:9px;height:9px;border-radius:50%;background:var(--line)}
+.live.on b{background:var(--done);box-shadow:0 0 0 4px color-mix(in srgb,var(--done) 22%,transparent)}
+.live.off b{background:var(--work)}
+.top .sp{flex:1}
+.me{min-height:48px;padding:0 16px;border-radius:14px;border:0;background:var(--card);font-weight:700;font-size:16px}
+.notice{margin-top:14px;padding:14px 16px;border-radius:14px;background:color-mix(in srgb,var(--work) 14%,var(--card));font-weight:600;display:none}
+.notice.show{display:block}
+</style>
+<header class="top">
+  <div><h1>작업 현황판</h1><div class="day" id="dayText"></div></div>
+  <span class="live" id="live"><b></b><span id="liveText">연결하는 중</span></span>
+  <span class="sp"></span>
+  <button class="me" id="meBtn" type="button">내 이름 정하기</button>
+  <button class="btn main" id="newBtn" type="button">+ 새 작업 등록</button>
+</header>
+<div class="notice" id="notice" role="status"></div>
+
+<style>
+.sum{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:20px 0}
+.tile{background:var(--card);border:0;border-radius:18px;padding:14px 16px;text-align:left;display:flex;flex-direction:column;gap:2px}
+.tile .n{font:700 38px/1 var(--num)}
+.tile .l{font-size:15px;color:var(--mute);font-weight:700}
+.tile[aria-pressed="true"]{background:var(--ink);color:var(--card)}
+.tile[aria-pressed="true"] .l{color:inherit;opacity:.75}
+@media (max-width:700px){.sum{gap:6px}.tile{padding:10px 8px;border-radius:14px;align-items:center;text-align:center}.tile .n{font-size:28px}.tile .l{font-size:12px;white-space:nowrap;letter-spacing:-.03em}}
+</style>
+<section class="sum" id="sum" aria-label="요약">
+  <button class="tile" type="button" data-f="open"><span class="n" id="nOpen">–</span><span class="l">진행 중</span></button>
+  <button class="tile" type="button" data-f="print"><span class="n" id="nPrint">–</span><span class="l">인쇄 남음</span></button>
+  <button class="tile" type="button" data-f="thomson"><span class="n" id="nThomson">–</span><span class="l">톰슨 남음</span></button>
+  <button class="tile" type="button" data-f="glue"><span class="n" id="nGlue">–</span><span class="l">접착 남음</span></button>
+  <button class="tile" type="button" data-f="done"><span class="n" id="nDone">–</span><span class="l">완료</span></button>
+</section>
+
+<style>
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:20px;align-items:start}
+@media (max-width:980px){.cols{grid-template-columns:minmax(0,1fr)}}
+.h2{font-size:16px;font-weight:800;margin:0 0 10px}
+.list{display:flex;flex-direction:column;gap:14px}
+.job{position:relative;display:grid;grid-template-columns:132px minmax(0,1fr);background:var(--card);border-radius:22px;overflow:hidden;box-shadow:0 1px 2px rgba(20,30,50,.05),0 8px 24px rgba(20,30,50,.05)}
+.job::before,.job::after{content:"";position:absolute;left:122px;width:20px;height:20px;border-radius:50%;background:var(--bg)}
+.job::before{top:-10px}.job::after{bottom:-10px}
+.stub{padding:18px 12px;border-right:2px dashed var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center}
+.stub .d{font:700 40px/1 var(--num)}
+.stub .w{font-size:15px;font-weight:700;color:var(--mute)}
+.stub .t{font:700 30px/1 var(--num);margin-top:10px;color:var(--accent)}
+.body{padding:18px 20px 20px;min-width:0}
+.hd{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.hd h3{margin:0;font-size:24px;font-weight:800;letter-spacing:-.02em;overflow-wrap:anywhere}
+.edit{margin-left:auto;min-height:40px;padding:0 14px;border:0;border-radius:10px;background:var(--bg);font-size:14px;font-weight:700;color:var(--mute)}
+.job.fin .edit{margin-right:84px}
+.spec{display:flex;flex-wrap:wrap;gap:6px 18px;margin:6px 0 14px;color:var(--mute);font-size:16px;font-weight:600}
+.spec b{color:var(--ink);font:700 20px/1 var(--num);margin:0 1px 0 4px}
+.track{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);align-items:stretch;gap:6px}
+.arrow{align-self:center;color:var(--mute);font-size:22px;font-weight:700}
+.st{border:2px solid transparent;border-radius:16px;padding:12px 14px;background:var(--bg);text-align:left;display:flex;flex-direction:column;gap:3px;min-height:132px;width:100%;transition:transform .12s}
+.st:active{transform:scale(.98)}
+.st .r1{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px}
+.st .nm{font-size:17px;font-weight:800}
+.chip{font-size:13px;font-weight:800;padding:3px 10px;border-radius:99px;background:var(--line);color:var(--mute);white-space:nowrap;display:inline-flex;align-items:center;gap:5px}
+.chip.working{background:var(--work);color:#fff}
+.chip.working::before{content:"";width:7px;height:7px;border-radius:50%;background:#fff;animation:blink 1.2s infinite}
+.chip.done{background:var(--done);color:#fff}
+.chip.next{background:var(--accent);color:#fff}
+@keyframes blink{50%{opacity:.25}}
+.st .q{font:700 32px/1.1 var(--num)}
+.st .q small{font:700 17px var(--body);margin-left:2px}
+.st .sub{font-size:14px;color:var(--mute);font-weight:600;overflow-wrap:anywhere}
+.st .memo{font-size:14px;overflow-wrap:anywhere;background:var(--card);border-radius:8px;padding:4px 8px;margin-top:2px}
+.st .short{font-size:13px;font-weight:800;color:var(--stamp)}
+.st .cta{margin-top:auto;font-weight:800;font-size:17px;color:var(--mute)}
+.st.next{background:var(--card);border-color:var(--accent)}.st.next .cta{color:var(--accent)}
+.st.working{background:color-mix(in srgb,var(--work) 11%,var(--card));border-color:var(--work)}
+.st.done{background:color-mix(in srgb,var(--done) 10%,var(--card))}
+.st.skip{opacity:.6}
+.stamp{position:absolute;right:16px;top:12px;width:76px;height:76px;border-radius:50%;border:3px solid var(--stamp);box-shadow:inset 0 0 0 3px var(--card),inset 0 0 0 4.5px var(--stamp);color:var(--stamp);display:grid;place-items:center;font-size:22px;font-weight:900;letter-spacing:.04em;transform:rotate(-12deg);pointer-events:none}
+.stamp.pop{animation:stamp .35s cubic-bezier(.2,1.6,.4,1)}
+@keyframes stamp{from{transform:rotate(-12deg) scale(2.2);opacity:0}}
+.empty-list{background:var(--card);border-radius:22px;padding:36px 16px;text-align:center;color:var(--mute);font-weight:600}
+@media (max-width:720px){
+ .job{grid-template-columns:minmax(0,1fr)}.job::before,.job::after{display:none}
+ .stub{flex-direction:row;justify-content:flex-start;align-items:baseline;gap:10px;padding:14px 18px 10px;border-right:0;border-bottom:2px dashed var(--line)}
+ .stub .d{font-size:34px}.stub .t{margin:0 0 0 auto;font-size:30px}
+ .job.fin .stub .t{margin-right:76px}.job.fin .edit{margin-right:0}
+ .stamp{width:62px;height:62px;font-size:18px;top:6px;right:12px}
+ .body{padding:14px 16px 16px}
+ .track{grid-template-columns:minmax(0,1fr)}.arrow{display:none}.st{min-height:0}
+}
+.feed{background:var(--card);border-radius:22px;padding:18px}
+.feed ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}
+.feed li{position:relative;padding-left:20px;font-size:15px;font-weight:600;overflow-wrap:anywhere}
+.feed li::before{content:"";position:absolute;left:0;top:7px;width:10px;height:10px;border-radius:50%;background:var(--s,var(--mute))}
+.feed time{display:block;font-size:13px;color:var(--mute)}
+@media (max-width:980px){.feed li:nth-child(n+5){display:none}}
+</style>
+<div class="cols">
+  <main>
+    <p class="h2" id="listTitle">진행 중인 작업</p>
+    <div class="list" id="list"><div class="empty-list" id="loading">작업 목록을 불러오는 중입니다.</div></div>
+  </main>
+  <aside class="feed" aria-label="최근 소식">
+    <p class="h2">방금 들어온 소식</p>
+    <ol id="feed"><li>아직 소식이 없습니다.</li></ol>
+  </aside>
+</div>
+
+<style>
+dialog{border:0;border-radius:24px;padding:0;width:min(480px,calc(100vw - 20px));background:var(--card);color:var(--ink);box-shadow:0 24px 60px rgba(0,0,0,.25)}
+dialog::backdrop{background:rgba(15,20,28,.5)}
+.dlg{padding:24px;display:flex;flex-direction:column;gap:16px}
+.dlg h2{margin:0;font-size:24px;font-weight:800;letter-spacing:-.02em}
+.dlg .sub{margin:-10px 0 0;color:var(--mute);font-size:16px;font-weight:600}
+.dlg label,.dlg .lab{display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:15px;color:var(--mute)}
+.dlg input,.dlg textarea{min-height:56px;padding:12px 14px;border:2px solid transparent;border-radius:14px;background:var(--bg);font-size:19px;font-weight:600;width:100%;color:var(--ink)}
+.dlg input:focus,.dlg textarea:focus{outline:0;border-color:var(--accent);background:var(--card)}
+.dlg textarea{min-height:76px;resize:vertical}
+.unit{position:relative;display:block}
+.unit input{padding-right:52px}
+.unit span{position:absolute;right:16px;top:50%;transform:translateY(-50%);font-size:19px;font-weight:800;color:var(--ink);pointer-events:none}
+.unit.big input{font:700 34px/1 var(--num);min-height:72px;padding-right:60px}.unit.big span{font-size:24px}
+.dlg .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dlg .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.hint{margin:-8px 0 0;font-size:14px;font-weight:600;color:var(--accent);min-height:1em}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button{min-height:60px;border-radius:14px;border:2px solid var(--line);background:var(--card);font-size:19px;font-weight:800;color:var(--mute)}
+.seg button[aria-pressed="true"][data-v="working"]{border-color:var(--work);background:var(--work);color:#fff}
+.seg button[aria-pressed="true"][data-v="done"]{border-color:var(--done);background:var(--done);color:#fff}
+.dlg .row{display:flex;flex-wrap:wrap;gap:8px}
+.dlg .row .btn{flex:1 1 auto}
+.dlg .row .btn.main{flex:2 1 auto}
+.dlg .err{color:var(--stamp);font-weight:700;font-size:15px;margin:0}
+.dlg .err:empty{display:none}
+.link{background:none;border:0;color:var(--mute);font-size:15px;font-weight:700;text-decoration:underline;min-height:44px;padding:0 8px}
+.link.danger{color:var(--stamp)}
+@media (max-width:420px){.dlg .three{grid-template-columns:1fr 1fr}}
+</style>
+<dialog id="dJob"><form class="dlg" id="fJob">
+  <h2 id="jobTitle">새 작업 등록</h2>
+  <label>제품명<input id="jProduct" autocomplete="off" placeholder="예: 계란박스 10구"></label>
+  <div class="three">
+    <label>목표개수<span class="unit"><input id="jTarget" inputmode="numeric" autocomplete="off"><span>개</span></span></label>
+    <label>1장에 몇 개<span class="unit"><input id="jPer" inputmode="numeric" autocomplete="off"><span>개</span></span></label>
+    <label>장수<span class="unit"><input id="jSheets" inputmode="numeric" autocomplete="off"><span>장</span></span></label>
+  </div>
+  <p class="hint" id="jHint"></p>
+  <div class="two">
+    <label>날짜<input id="jDate" type="date"></label>
+    <label>시간<input id="jTime" type="time"></label>
+  </div>
+  <p class="err" id="jErr"></p>
+  <div class="row">
+    <button class="btn" type="button" data-close>취소</button>
+    <button class="btn main" type="submit">저장</button>
+  </div>
+  <button class="link danger" type="button" id="jDel" hidden>이 작업 삭제</button>
+</form></dialog>
+
+<dialog id="dStep"><form class="dlg" id="fStep">
+  <h2 id="stepTitle">인쇄</h2>
+  <p class="sub" id="stepSub"></p>
+  <div class="seg" role="group" aria-label="작업 상태">
+    <button type="button" data-v="working" id="sWorking" aria-pressed="false">작업 중</button>
+    <button type="button" data-v="done" id="sDone" aria-pressed="true">작업 완료</button>
+  </div>
+  <label><span id="sQtyLabel">완료 수량</span><span class="unit big"><input id="sQty" inputmode="numeric" autocomplete="off"><span id="sUnit">장</span></span></label>
+  <label>작업자<input id="sWorker" autocomplete="off"></label>
+  <label>메모 (특이사항)<textarea id="sMemo"></textarea></label>
+  <p class="err" id="sErr"></p>
+  <div class="row">
+    <button class="btn" type="button" data-close>취소</button>
+    <button class="btn main" type="submit">저장</button>
+  </div>
+  <div class="row" style="justify-content:space-between">
+    <button class="link" type="button" id="sSkip">이 작업은 이 공정 없음</button>
+    <button class="link danger" type="button" id="sClear" hidden>적은 내용 지우기</button>
+  </div>
+</form></dialog>
+
+<dialog id="dName"><form class="dlg" id="fName">
+  <h2>내 이름</h2>
+  <p class="sub">작업자 칸에 자동으로 들어갑니다. 이 기기에만 저장됩니다.</p>
+  <label>이름<input id="nName" autocomplete="off"></label>
+  <div class="row">
+    <button class="btn" type="button" data-close>취소</button>
+    <button class="btn main" type="submit">저장</button>
+  </div>
+</form></dialog>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script>
+const FIREBASE={apiKey:"AIzaSyCtlH8h55kTZrKR1VhE75x0k3kfriVaO7A",authDomain:"bada-52c97.firebaseapp.com",projectId:"bada-52c97",storageBucket:"bada-52c97.firebasestorage.app",messagingSenderId:"113723974361",appId:"1:113723974361:web:e1788bad6dfccca33c94c8"};
+const STEPS=[{k:'print',n:'인쇄',u:'장'},{k:'thomson',n:'톰슨',u:'장'},{k:'glue',n:'접착',u:'개'}];
+const MARK=['①','②','③'],WD=['일','월','화','수','목','금','토'];
+const $=id=>document.getElementById(id);
+const fmt=n=>Number(n).toLocaleString('ko-KR');
+const num=v=>{const s=String(v??'').replace(/[^\d]/g,'');return s===''?null:Number(s)};
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>ymd(new Date());
+const nowHM=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
+function el(tag,attrs,...kids){const e=document.createElement(tag);for(const k in attrs||{}){const v=attrs[k];if(v==null||v===false)continue;if(k==='class')e.className=v;else if(k==='style')e.style.cssText=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else e.setAttribute(k,v)}for(const c of kids){if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(String(c)))}return e}
+
+let db=null,JOBS='',jobs=[],loaded=false,doneSeen=null;
+const state={filter:'open',dlg:null};
+let myName='';try{myName=localStorage.getItem('wb_name')||''}catch(e){}
+
+/* 공정 상태: null(대기) · working(작업 중) · done(완료) · skip(공정 없음) */
+const raw=(j,k)=>j.steps&&j.steps[k]||null;
+function st(j,k){const s=raw(j,k);if(!s)return null;if(s.skip)return'skip';if(s.status==='working')return'working';if(s.status==='done'||(s.status==null&&s.qty!=null))return'done';return null}
+const closed=(j,k)=>{const v=st(j,k);return v==='done'||v==='skip'};
+const isDone=j=>STEPS.every(s=>closed(j,s.k));
+const nextStep=j=>STEPS.find(s=>!st(j,s.k));
+const targetOf=(j,k)=>k==='glue'?j.target:j.sheets;
+
+function whenText(ms){if(!ms)return'';const d=new Date(ms),t=pad(d.getHours())+':'+pad(d.getMinutes());return ymd(d)===today()?t:(d.getMonth()+1)+'/'+d.getDate()+' '+t}
+
+function visibleJobs(){const f=state.filter;let a;
+  if(f==='done')a=jobs.filter(isDone);
+  else if(f==='open')a=jobs.filter(j=>!isDone(j));
+  else{a=jobs.filter(j=>!closed(j,f));const i=STEPS.findIndex(s=>s.k===f);const ready=j=>i===0||closed(j,STEPS[i-1].k);a.sort((x,y)=>ready(y)-ready(x))}
+  return a}
+
+function renderSummary(){const open=jobs.filter(j=>!isDone(j)),left=k=>jobs.filter(j=>!closed(j,k)).length;
+  $('nOpen').textContent=loaded?open.length:'–';$('nPrint').textContent=loaded?left('print'):'–';
+  $('nThomson').textContent=loaded?left('thomson'):'–';$('nGlue').textContent=loaded?left('glue'):'–';
+  $('nDone').textContent=loaded?jobs.length-open.length:'–';
+  document.querySelectorAll('.tile').forEach(t=>t.setAttribute('aria-pressed',String(t.dataset.f===state.filter)));
+  $('listTitle').textContent={open:'진행 중인 작업',print:'인쇄가 남은 작업',thomson:'톰슨이 남은 작업',glue:'접착이 남은 작업',done:'완료된 작업'}[state.filter]}
+
+function qtyNode(q,u){return el('span',{class:'q'},fmt(q),el('small',null,u))}
+function stepNode(j,s,i){const v=st(j,s.k),d=raw(j,s.k)||{},nx=nextStep(j),tg=targetOf(j,s.k);
+  const b=el('button',{type:'button',class:'st',onclick:()=>openStep(j.id,s.k)});
+  const name=el('span',{class:'nm'},MARK[i]+' '+s.n);
+  if(v==='skip'){b.classList.add('skip');b.append(el('span',{class:'r1'},name,el('span',{class:'chip'},'공정 없음')));return b}
+  if(v==='done'){b.classList.add('done');b.append(el('span',{class:'r1'},name,el('span',{class:'chip done'},'완료')),qtyNode(d.qty,s.u));
+    if(tg!=null&&d.qty<tg)b.append(el('span',{class:'short'},'목표보다 '+fmt(tg-d.qty)+s.u+' 적음'));
+    b.append(el('span',{class:'sub'},(d.worker||'이름 없음')+(d.at?' · '+whenText(d.at):'')));
+    if(d.memo)b.append(el('span',{class:'memo'},d.memo));return b}
+  if(v==='working'){b.classList.add('working');b.append(el('span',{class:'r1'},name,el('span',{class:'chip working'},'작업 중')));
+    if(d.qty!=null)b.append(qtyNode(d.qty,s.u));
+    b.append(el('span',{class:'sub'},(d.worker||'이름 없음')+(d.startedAt?' · '+whenText(d.startedAt)+' 시작':'')));
+    if(d.memo)b.append(el('span',{class:'memo'},d.memo));
+    b.append(el('span',{class:'cta',style:'color:var(--work)'},'끝나면 누르기'));return b}
+  const isNext=nx&&nx.k===s.k;if(isNext)b.classList.add('next');
+  b.append(el('span',{class:'r1'},name,el('span',{class:'chip'+(isNext?' next':'')},isNext?'다음 차례':'대기')),el('span',{class:'cta'},'눌러서 적기'));return b}
+
+function jobNode(j){const fin=isDone(j);let dTxt='–',wTxt='';
+  if(j.date){const p=j.date.split('-').map(Number),d=new Date(p[0],p[1]-1,p[2]);dTxt=p[1]+'/'+p[2];wTxt=WD[d.getDay()]+'요일'}
+  const spec=el('div',{class:'spec'});
+  if(j.target!=null)spec.append(el('span',null,'목표',el('b',null,fmt(j.target)),'개'));
+  if(j.per!=null)spec.append(el('span',null,'1장에',el('b',null,fmt(j.per)),'개'));
+  if(j.sheets!=null)spec.append(el('span',null,'장수',el('b',null,fmt(j.sheets)),'장'));
+  const track=el('div',{class:'track'});
+  STEPS.forEach((s,i)=>{if(i)track.append(el('span',{class:'arrow','aria-hidden':'true'},'›'));track.append(stepNode(j,s,i))});
+  const art=el('article',{class:'job'+(fin?' fin':'')},
+    el('div',{class:'stub'},el('span',{class:'d'},dTxt),el('span',{class:'w'},wTxt),j.time?el('span',{class:'t'},j.time):null),
+    el('div',{class:'body'},el('div',{class:'hd'},el('h3',null,j.product||'(제품명 없음)'),el('button',{type:'button',class:'edit',onclick:()=>openJob(j.id)},'수정')),spec,track));
+  if(fin)art.append(el('span',{class:'stamp'+(doneSeen&&!doneSeen.has(j.id)?' pop':''),role:'img','aria-label':'작업 완료'},'완료'));
+  return art}
+
+function renderList(){if(!loaded)return;const a=visibleJobs(),box=$('list');box.replaceChildren();
+  if(!a.length)box.append(el('div',{class:'empty-list'},{open:'진행 중인 작업이 없습니다. "새 작업 등록"을 눌러 시작하세요.',done:'아직 완료된 작업이 없습니다.'}[state.filter]||'이 공정에서 남은 일이 없습니다.'));
+  else a.forEach(j=>box.append(jobNode(j)));
+  doneSeen=new Set(jobs.filter(isDone).map(j=>j.id))}
+
+function renderFeed(){if(!loaded)return;const ev=[];
+  jobs.forEach(j=>{const p=j.product||'';if(j.created)ev.push({at:j.created,c:'var(--accent)',t:'새 작업 등록 · '+p+(j.by?' · '+j.by:'')});
+    STEPS.forEach(s=>{const d=raw(j,s.k),v=st(j,s.k);if(!d)return;
+      if(d.startedAt&&(v==='working'||v==='done'))ev.push({at:d.startedAt,c:'var(--work)',t:s.n+' 작업 시작 · '+p+' · '+(d.worker||'이름 없음')});
+      if(v==='done'&&d.at)ev.push({at:d.at,c:'var(--done)',t:s.n+' 완료 '+fmt(d.qty)+s.u+' · '+p+' · '+(d.worker||'이름 없음')+(d.memo?' · '+d.memo:'')})});
+    if(isDone(j)){const last=Math.max(0,...STEPS.map(s=>(raw(j,s.k)||{}).at||0));if(last)ev.push({at:last+1,c:'var(--stamp)',t:'전체 완료 · '+p})}});
+  ev.sort((a,b)=>b.at-a.at);const ol=$('feed');ol.replaceChildren();
+  if(!ev.length){ol.append(el('li',null,'아직 소식이 없습니다.'));return}
+  ev.slice(0,12).forEach(e=>ol.append(el('li',{style:'--s:'+e.c},el('time',null,whenText(e.at)),e.t)))}
+
+function render(){renderSummary();renderList();renderFeed();$('meBtn').textContent=myName?myName+' 님':'내 이름 정하기';
+  const d=new Date();$('dayText').textContent=(d.getMonth()+1)+'월 '+d.getDate()+'일 '+WD[d.getDay()]+'요일'}
+
+function setLive(cls,text){$('live').className='live '+cls;$('liveText').textContent=text}
+function notice(text){const n=$('notice');n.textContent=text||'';n.classList.toggle('show',!!text)}
+function failText(e){if(e&&e.code==='permission-denied')return'저장 권한이 없습니다. 받은 링크로 다시 열어 주세요.';
+  if(e&&e.code==='resource-exhausted')return'오늘 무료 사용량을 넘었습니다. 내일 다시 시도해 주세요.';
+  return'저장하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.'}
+function needDb(errEl){if(db)return true;errEl.textContent='아직 연결되지 않아 저장할 수 없습니다. 받은 링크로 다시 열어 주세요.';return false}
+
+/* 작업 등록 · 수정: 목표개수 ÷ 1장당 개수 = 장수 */
+let sheetsTouched=false;
+function calcSheets(){const t=num($('jTarget').value),p=num($('jPer').value),h=$('jHint');
+  if(t&&p){const n=Math.ceil(t/p);if(!sheetsTouched)$('jSheets').value=n;const s=num($('jSheets').value);
+    h.textContent=fmt(t)+'개 ÷ '+fmt(p)+'개 = '+fmt(n)+'장'+(s!=null&&s!==n?' (지금 적힌 장수 '+fmt(s)+'장 → '+fmt(s*p)+'개 분량)':'')}
+  else h.textContent='목표개수와 1장에 몇 개인지 적으면 장수가 자동으로 계산됩니다.'}
+['jTarget','jPer'].forEach(id=>$(id).addEventListener('input',calcSheets));
+$('jSheets').addEventListener('input',()=>{sheetsTouched=$('jSheets').value.trim()!=='';calcSheets()});
+function openJob(id,draft){const j=id?jobs.find(x=>x.id===id):null;if(id&&!j)return;
+  state.dlg={type:'job',id:id||null};$('jobTitle').textContent=j?'작업 수정':'새 작업 등록';
+  const v=draft||(j?{p:j.product||'',t:j.target??'',n:j.per??'',s:j.sheets??'',d:j.date||'',h:j.time||''}:{p:'',t:'',n:'',s:'',d:today(),h:nowHM()});
+  $('jProduct').value=v.p;$('jTarget').value=v.t;$('jPer').value=v.n;$('jSheets').value=v.s;$('jDate').value=v.d;$('jTime').value=v.h;
+  const t=num(v.t),p=num(v.n),s=num(v.s);sheetsTouched=s!=null&&!(t&&p&&Math.ceil(t/p)===s);calcSheets();
+  $('jErr').textContent='';const del=$('jDel');del.hidden=!j;del.textContent='이 작업 삭제';del.dataset.sure='';
+  if(!$('dJob').open)$('dJob').showModal()}
+$('fJob').addEventListener('submit',async e=>{e.preventDefault();const err=$('jErr');if(!needDb(err))return;
+  const product=$('jProduct').value.trim();if(!product){err.textContent='제품명을 적어 주세요.';return}
+  const body={product,target:num($('jTarget').value),per:num($('jPer').value),sheets:num($('jSheets').value),date:$('jDate').value||today(),time:$('jTime').value||''};
+  const id=state.dlg&&state.dlg.id;
+  try{if(id)await db.doc(JOBS+'/'+id).update(body);else await db.collection(JOBS).add({...body,created:Date.now(),by:myName||'',steps:{}});closeAll()}
+  catch(x){err.textContent=failText(x)}});
+$('jDel').addEventListener('click',async()=>{const b=$('jDel'),id=state.dlg&&state.dlg.id;if(!id||!needDb($('jErr')))return;
+  if(!b.dataset.sure){b.dataset.sure='1';b.textContent='정말 삭제할까요? 한 번 더 누르세요';return}
+  try{await db.doc(JOBS+'/'+id).delete();closeAll()}catch(x){$('jErr').textContent=failText(x)}});
+
+/* 공정 칸: 작업 중 / 작업 완료 */
+let stepStatus='done';
+function setStatus(v){stepStatus=v;$('sWorking').setAttribute('aria-pressed',String(v==='working'));$('sDone').setAttribute('aria-pressed',String(v==='done'));
+  $('sQtyLabel').textContent=v==='done'?'완료 수량':'지금까지 수량 (비워 둬도 됩니다)'}
+$('sWorking').addEventListener('click',()=>setStatus('working'));$('sDone').addEventListener('click',()=>setStatus('done'));
+function openStep(id,k,draft){const j=jobs.find(x=>x.id===id),i=STEPS.findIndex(x=>x.k===k),s=STEPS[i];if(!j||!s)return;
+  state.dlg={type:'step',id,k};const d=raw(j,k)||{},v=st(j,k),tg=targetOf(j,k);
+  $('stepTitle').textContent=MARK[i]+' '+s.n;$('sUnit').textContent=s.u;
+  let sub=j.product||'';if(tg!=null)sub+=' · '+(k==='glue'?'목표 ':'장수 ')+fmt(tg)+s.u;
+  if(i>0){const pv=STEPS[i-1],pd=raw(j,pv.k);if(st(j,pv.k)==='done'&&pd){sub+=' · 앞 공정 '+pv.n+' '+fmt(pd.qty)+pv.u;if(pv.u==='장'&&s.u==='개'&&j.per)sub+=' ('+fmt(pd.qty*j.per)+'개 분량)'}}
+  $('stepSub').textContent=sub;
+  const dv=draft||{st:'done',q:v==='skip'||d.qty==null?'':d.qty,w:d.worker||myName,m:d.memo||''};
+  setStatus(dv.st);$('sQty').value=dv.q;$('sWorker').value=dv.w;$('sMemo').value=dv.m;$('sErr').textContent='';$('sClear').hidden=!v;
+  if(!$('dStep').open)$('dStep').showModal();$('sQty').focus()}
+async function saveStep(val){const err=$('sErr');if(!needDb(err))return;const d=state.dlg;if(!d)return;
+  try{await db.doc(JOBS+'/'+d.id).update({['steps.'+d.k]:val});closeAll()}catch(x){err.textContent=failText(x)}}
+$('fStep').addEventListener('submit',e=>{e.preventDefault();const g=state.dlg;if(!g)return;const j=jobs.find(x=>x.id===g.id);if(!j)return;
+  const prev=raw(j,g.k)||{},was=st(j,g.k),q=num($('sQty').value),w=$('sWorker').value.trim();
+  if(stepStatus==='done'&&q==null){$('sErr').textContent='완료 수량을 숫자로 적어 주세요.';return}
+  if(!w){$('sErr').textContent='작업자 이름을 적어 주세요.';return}
+  if(!myName){myName=w;try{localStorage.setItem('wb_name',w)}catch(x){}}
+  const now=Date.now(),memo=$('sMemo').value.trim();
+  saveStep(stepStatus==='done'
+    ?{status:'done',qty:q,worker:w,memo,skip:false,at:was==='done'&&prev.at?prev.at:now,startedAt:prev.startedAt||null}
+    :{status:'working',qty:q,worker:w,memo,skip:false,at:null,startedAt:was==='working'&&prev.startedAt?prev.startedAt:now})});
+$('sSkip').addEventListener('click',()=>saveStep({status:null,skip:true,qty:null,worker:$('sWorker').value.trim(),memo:'',at:Date.now(),startedAt:null}));
+$('sClear').addEventListener('click',()=>saveStep({status:null,skip:false,qty:null,worker:'',memo:'',at:null,startedAt:null}));
+
+/* 이름 */
+function openName(){state.dlg={type:'name'};$('nName').value=myName;if(!$('dName').open)$('dName').showModal()}
+$('fName').addEventListener('submit',e=>{e.preventDefault();myName=$('nName').value.trim();try{localStorage.setItem('wb_name',myName)}catch(x){}closeAll();render()});
+
+function closeAll(){state.dlg=null;document.querySelectorAll('dialog').forEach(d=>d.open&&d.close())}
+document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',closeAll));
+document.querySelectorAll('dialog').forEach(d=>d.addEventListener('close',()=>{state.dlg=null}));
+$('newBtn').addEventListener('click',()=>openJob(null));
+$('meBtn').addEventListener('click',openName);
+$('sum').addEventListener('click',e=>{const t=e.target.closest('.tile');if(!t)return;state.filter=t.dataset.f;render()});
+
+render();
+
+/* 실시간 연결: 주소 끝의 열쇠(#k=...)가 있어야 읽고 쓸 수 있음. 한 번 열면 이 기기에 기억 */
+(()=>{let key=(location.hash.match(/k=([A-Za-z0-9_-]{16,})/)||[])[1]||'';
+  try{if(key)localStorage.setItem('wb_key',key);else key=localStorage.getItem('wb_key')||''}catch(e){}
+  if(!key){loaded=true;setLive('off','연결 안 됨');render();notice('주소가 완전하지 않습니다. 사장님께 받은 링크를 그대로 눌러서 열어 주세요.');return}
+  const slow=setTimeout(()=>{if(!jobs.length&&$('live').className.indexOf('on')<0){setLive('off','연결이 늦어지고 있습니다');const l=$('loading');if(l)l.textContent='아직 작업 목록에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.'}},10000);
+  try{firebase.initializeApp(FIREBASE);db=firebase.firestore();JOBS='boards/'+key+'/jobs'}
+  catch(e){clearTimeout(slow);loaded=true;setLive('off','연결 안 됨');render();notice('연결 프로그램을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로 고침해 주세요.');return}
+  db.collection(JOBS).orderBy('created','desc').limit(300).onSnapshot({includeMetadataChanges:true},snap=>{
+    jobs=snap.docs.map(d=>({id:d.id,...d.data()}));loaded=true;
+    if(!snap.metadata.fromCache){clearTimeout(slow);setLive('on','실시간 연결됨');notice('')}
+    render()},
+  err=>{clearTimeout(slow);loaded=true;setLive('off','연결 끊김');render();
+    notice(err&&err.code==='permission-denied'?'이 링크로는 볼 수 없습니다. 사장님께 받은 링크를 다시 확인해 주세요.':'작업 목록 연결이 끊겼습니다. 새로 고침해 주세요.')})})();
+</script>
+</body>
+</html>
